@@ -19,6 +19,7 @@ namespace Core.Models
         public string Phone { get; set; } = string.Empty;
         public string Address { get; set; } = string.Empty;
         public string SubscriptionPlan { get; set; } = CompanyPlan.Standard;
+        public bool InstallmentPaymentsEnabled { get; set; }
         public bool IsActive { get; set; } = true;
         public bool SuspendedForOverdue { get; set; }
         public DateTime? SubscriptionStartDate { get; set; }

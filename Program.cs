@@ -68,6 +68,7 @@ builder.Services.AddScoped<InfoService>();
 builder.Services.AddScoped<InvoiceService>();
 builder.Services.AddScoped<EmailService>();
 builder.Services.AddScoped<SaleService>();
+builder.Services.AddScoped<SaleInstallmentService>();
 builder.Services.AddScoped<ReportService>();
 builder.Services.AddScoped<VariantService>();
 builder.Services.AddScoped<DashboardService>();

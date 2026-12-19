@@ -40,6 +40,7 @@ namespace Application.Services
             company.Email = request.Email.Trim();
             company.Phone = request.Phone.Trim();
             company.Address = request.Address.Trim();
+            company.InstallmentPaymentsEnabled = request.InstallmentPaymentsEnabled;
             await _context.SaveChangesAsync();
 
             var latestUpgradeRequest = await _context.CompanyPlanUpgradeRequests
@@ -170,6 +171,7 @@ namespace Application.Services
             Phone = company.Phone,
             Address = company.Address,
             SubscriptionPlan = company.SubscriptionPlan,
+            InstallmentPaymentsEnabled = company.InstallmentPaymentsEnabled,
             UpgradeRequestStatus = upgradeRequest?.Status,
             UpgradeRequestedAt = upgradeRequest?.RequestedAt
         };

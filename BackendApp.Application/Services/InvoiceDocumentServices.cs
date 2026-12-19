@@ -384,6 +384,18 @@ namespace Application.Services
 
                             table.Cell().Element(CellStyle).Text("Descuento Aplicado:").Bold();
                             table.Cell().Element(CellStyle).Text($"{_data.DiscountPercentage:N0}%");
+
+                            if (_data.IsInstallmentSale)
+                            {
+                                table.Cell().Element(CellStyle).Text("Abono inicial:").Bold();
+                                table.Cell().Element(CellStyle).Text($"$ {_data.InitialPayment:N0}");
+
+                                table.Cell().Element(CellStyle).Text("Saldo financiado:").Bold();
+                                table.Cell().Element(CellStyle).Text($"$ {_data.FinancedBalance:N0}");
+
+                                table.Cell().Element(CellStyle).Text("Cuotas mensuales:").Bold();
+                                table.Cell().Element(CellStyle).Text($"{_data.InstallmentCount}");
+                            }
                         });
 
                         // Espacio opcional entre columnas

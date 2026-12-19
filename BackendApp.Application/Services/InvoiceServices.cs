@@ -3,6 +3,7 @@ using System.IO.Compression;
 using Core.Interfaces;
 using Core.Models;
 using Data;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.AspNetCore.Identity.UI.Services;
 using Microsoft.AspNetCore.Mvc;
 using Newtonsoft.Json;
@@ -17,6 +18,7 @@ namespace Application.Services
         private readonly IInvoiceRepository _invoiceRepository;
         private readonly ISaleRepository _saleRepository;
         private readonly ITenantProvider _tenantProvider;
+        private readonly AppDbContext _context;
 
         private readonly EmailService _emailService;
         private readonly string _imageUploadPath;
@@ -28,7 +30,8 @@ namespace Application.Services
             IUserRepository userRepository,
             EmailService emailService,
             ISaleRepository saleRepository,
-            ITenantProvider tenantProvider
+            ITenantProvider tenantProvider,
+            AppDbContext context
             )
         {
             _infoRepository = infoRepository;
@@ -38,6 +41,7 @@ namespace Application.Services
             _saleRepository = saleRepository;
             _emailService = emailService;
             _tenantProvider = tenantProvider;
+            _context = context;
 
         }
 
@@ -53,23 +57,12 @@ namespace Application.Services
 
             var tenantId = _tenantProvider.GetTenantId();
 
-            Client client;
-
-            if (request.ClientDocument == null)
-            {
-                client = await _userRepository.GetFinalCustomer();
-            }
-            else
-            {
-                client = await _userRepository.GetClientByIdAsync(request.idClient, tenantId);
-            }
-
-            if ((client == null || client.TenantId != tenantId) && request.ClientDocument != null)
-                throw new UnauthorizedAccessException("Cliente no pertenece al tenant");
-
             var invoice = await _saleRepository.GetInvoiceByInvoiceNumber(request.numInvoice, tenantId);
             if (invoice == null || invoice.TenantId != tenantId)
                 throw new UnauthorizedAccessException("Factura no pertenece al tenant");
+            var client = await GetInvoiceClientAsync(invoice, tenantId);
+            var paymentPlan = await _context.SalePaymentPlans.AsNoTracking()
+                .FirstOrDefaultAsync(plan => plan.SaleId == invoice.IdFactura && plan.TenantId == tenantId);
 
             //string nombreEmpresa = _infoRepository.GetParameterByName("NOMBRE_EMPRESA", tenantId);
             //var datosEmpresaJson = _infoRepository.GetParameterByName("DATOS_BASICOS_EMPRESA", tenantId);
@@ -127,7 +120,17 @@ namespace Application.Services
                 ClientPhone = client.celular,
 
                 InvoiceNumber = invoice.NumeroFactura,
-                PaymentMethod = request.PaymentMethod,
+                PaymentMethod = paymentPlan is null
+                    ? request.PaymentMethod
+                    : paymentPlan.InitialPayment > 0
+                        ? $"Abono inicial ({paymentPlan.InitialPaymentMethod})"
+                        : "Venta en cuotas",
+                IsInstallmentSale = paymentPlan is not null,
+                InitialPayment = paymentPlan?.InitialPayment ?? 0,
+                InstallmentCount = paymentPlan?.InstallmentCount ?? 0,
+                FinancedBalance = paymentPlan is null
+                    ? 0
+                    : paymentPlan.TotalAmount - paymentPlan.InitialPayment,
 
                 Items = request.Items.Select(i => new InvoiceItem
                 {
@@ -140,7 +143,7 @@ namespace Application.Services
                 DiscountPercentage = discount,
                 DiscountAmount = discountAmount,
                 TotalIva = totalIva,
-                TotalAmount = total
+                TotalAmount = paymentPlan?.TotalAmount ?? total
             };
 
             var document = new InvoiceDocumentService(invoiceData, companyInfo);
@@ -185,13 +188,10 @@ namespace Application.Services
 
             foreach (var request in requests)
             {
-                var client = await _userRepository.GetClientByIdAsync(request.idClient, tenantId);
-                if (client == null || client.TenantId != tenantId)
-                    throw new UnauthorizedAccessException("Cliente no pertenece al tenant");
-
                 var invoice = await _saleRepository.GetInvoiceByInvoiceNumber(request.numInvoice, tenantId);
                 if (invoice == null || invoice.TenantId != tenantId)
                     throw new UnauthorizedAccessException("Factura no pertenece al tenant");
+                var client = await GetInvoiceClientAsync(invoice, tenantId);
 
                 //var datosEmpresaJson = _infoRepository.GetParameterByName("DATOS_BASICOS_EMPRESA", tenantId);
                 //var datosEmpresaObj = JsonConvert.DeserializeObject<DatosEmpresaWrapper>(datosEmpresaJson);
@@ -298,6 +298,23 @@ namespace Application.Services
                     FechaCreacion = inv.FechaCreacion ?? DateTime.MinValue
                 };
             }).ToList();
+        }
+
+        private async Task<Client> GetInvoiceClientAsync(Sale invoice, int tenantId)
+        {
+            var client = await _userRepository.GetClientByIdAsync(invoice.IdCliente, tenantId);
+            if (client is null)
+            {
+                var finalCustomer = await _userRepository.GetFinalCustomer();
+                if (finalCustomer?.Id == invoice.IdCliente)
+                    client = finalCustomer;
+            }
+
+            if (client is null
+                || (client.TenantId != tenantId && client.numDocumento != "222222222222"))
+                throw new UnauthorizedAccessException("Cliente de la factura no pertenece al tenant.");
+
+            return client;
         }
 
     }

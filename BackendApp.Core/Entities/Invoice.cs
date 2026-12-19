@@ -12,6 +12,9 @@ namespace Core.Models
         public List<InvoiceItem> Items { get; set; }
         public bool sendEmail { get; set; }
         public decimal DiscountPercentage { get; set; }
+        public bool IsInstallmentSale { get; set; }
+        public decimal InitialPayment { get; set; }
+        public int InstallmentCount { get; set; }
     }
 
     public class InvoiceData
@@ -30,6 +33,10 @@ namespace Core.Models
         public decimal SubtotalAmount { get; set; }
         public decimal DiscountPercentage { get; set; }
         public decimal DiscountAmount { get; set; }
+        public bool IsInstallmentSale { get; set; }
+        public decimal InitialPayment { get; set; }
+        public int InstallmentCount { get; set; }
+        public decimal FinancedBalance { get; set; }
     }
 
     public class InvoiceItem

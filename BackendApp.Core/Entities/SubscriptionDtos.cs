@@ -84,6 +84,7 @@ namespace Core.Models
         public string Phone { get; set; } = string.Empty;
         public string Address { get; set; } = string.Empty;
         public string SubscriptionPlan { get; set; } = CompanyPlan.Standard;
+        public bool InstallmentPaymentsEnabled { get; set; }
         public string? UpgradeRequestStatus { get; set; }
         public DateTime? UpgradeRequestedAt { get; set; }
     }
@@ -95,6 +96,7 @@ namespace Core.Models
         public string Email { get; set; } = string.Empty;
         public string Phone { get; set; } = string.Empty;
         public string Address { get; set; } = string.Empty;
+        public bool InstallmentPaymentsEnabled { get; set; }
     }
 
     public sealed class PlanUpgradeRequestDto

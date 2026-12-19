@@ -19,6 +19,9 @@ namespace Data
         public required DbSet<Tenant> Tenants { get; set; }
         public DbSet<Company> Companies => Set<Company>();
         public DbSet<CompanyPlanUpgradeRequest> CompanyPlanUpgradeRequests => Set<CompanyPlanUpgradeRequest>();
+        public DbSet<SalePaymentPlan> SalePaymentPlans => Set<SalePaymentPlan>();
+        public DbSet<SaleInstallment> SaleInstallments => Set<SaleInstallment>();
+        public DbSet<SaleInstallmentPayment> SaleInstallmentPayments => Set<SaleInstallmentPayment>();
         public required DbSet<TenantSubscriptionPeriod> TenantSubscriptionPeriods { get; set; }
         public required DbSet<TenantSubscriptionReminderDelivery> TenantSubscriptionReminderDeliveries { get; set; }
         public required DbSet<Egreso> Egresos { get; set; }
@@ -206,6 +209,9 @@ namespace Data
                     .HasColumnName("subscription_plan")
                     .HasMaxLength(20)
                     .HasDefaultValue(CompanyPlan.Standard);
+                entity.Property(company => company.InstallmentPaymentsEnabled)
+                    .HasColumnName("installment_payments_enabled")
+                    .HasDefaultValue(false);
                 entity.Property(company => company.IsActive).HasColumnName("is_active").HasDefaultValue(true);
                 entity.Property(company => company.SuspendedForOverdue).HasColumnName("suspended_for_overdue").HasDefaultValue(false);
                 entity.Property(company => company.SubscriptionStartDate).HasColumnName("subscription_start_date").HasColumnType("date");
@@ -235,6 +241,62 @@ namespace Data
                     .IsUnique()
                     .HasFilter("status = 'pending'")
                     .HasDatabaseName("ux_company_plan_upgrade_requests_pending");
+            });
+
+            modelBuilder.Entity<SalePaymentPlan>(entity =>
+            {
+                entity.ToTable("sale_payment_plans");
+                entity.HasKey(plan => plan.Id);
+                entity.Property(plan => plan.Id).HasColumnName("id");
+                entity.Property(plan => plan.SaleId).HasColumnName("sale_id");
+                entity.Property(plan => plan.TenantId).HasColumnName("tenant_id");
+                entity.Property(plan => plan.TotalAmount).HasColumnName("total_amount").HasPrecision(12, 2);
+                entity.Property(plan => plan.InitialPayment).HasColumnName("initial_payment").HasPrecision(12, 2);
+                entity.Property(plan => plan.InitialPaymentMethod).HasColumnName("initial_payment_method").HasMaxLength(30);
+                entity.Property(plan => plan.InstallmentCount).HasColumnName("installment_count");
+                entity.Property(plan => plan.OutstandingBalance).HasColumnName("outstanding_balance").HasPrecision(12, 2);
+                entity.Property(plan => plan.CreatedAt).HasColumnName("created_at").HasDefaultValueSql("NOW()");
+                entity.HasIndex(plan => plan.SaleId).IsUnique();
+                entity.HasIndex(plan => new { plan.TenantId, plan.OutstandingBalance });
+            });
+
+            modelBuilder.Entity<SaleInstallment>(entity =>
+            {
+                entity.ToTable("sale_installments");
+                entity.HasKey(installment => installment.Id);
+                entity.Property(installment => installment.Id).HasColumnName("id");
+                entity.Property(installment => installment.SalePaymentPlanId).HasColumnName("sale_payment_plan_id");
+                entity.Property(installment => installment.TenantId).HasColumnName("tenant_id");
+                entity.Property(installment => installment.InstallmentNumber).HasColumnName("installment_number");
+                entity.Property(installment => installment.DueDate).HasColumnName("due_date").HasColumnType("date");
+                entity.Property(installment => installment.Amount).HasColumnName("amount").HasPrecision(12, 2);
+                entity.Property(installment => installment.PaidAmount).HasColumnName("paid_amount").HasPrecision(12, 2);
+                entity.Property(installment => installment.Status).HasColumnName("status").HasMaxLength(20);
+                entity.Property(installment => installment.PaidAt).HasColumnName("paid_at");
+                entity.HasOne<SalePaymentPlan>()
+                    .WithMany()
+                    .HasForeignKey(installment => installment.SalePaymentPlanId)
+                    .OnDelete(DeleteBehavior.Cascade);
+                entity.HasIndex(installment => new { installment.TenantId, installment.Status, installment.DueDate });
+                entity.HasIndex(installment => new { installment.SalePaymentPlanId, installment.InstallmentNumber }).IsUnique();
+            });
+
+            modelBuilder.Entity<SaleInstallmentPayment>(entity =>
+            {
+                entity.ToTable("sale_installment_payments");
+                entity.HasKey(payment => payment.Id);
+                entity.Property(payment => payment.Id).HasColumnName("id");
+                entity.Property(payment => payment.SaleInstallmentId).HasColumnName("sale_installment_id");
+                entity.Property(payment => payment.TenantId).HasColumnName("tenant_id");
+                entity.Property(payment => payment.Amount).HasColumnName("amount").HasPrecision(12, 2);
+                entity.Property(payment => payment.PaymentMethod).HasColumnName("payment_method").HasMaxLength(30);
+                entity.Property(payment => payment.RecordedBy).HasColumnName("recorded_by");
+                entity.Property(payment => payment.PaidAt).HasColumnName("paid_at").HasDefaultValueSql("NOW()");
+                entity.HasOne<SaleInstallment>()
+                    .WithMany()
+                    .HasForeignKey(payment => payment.SaleInstallmentId)
+                    .OnDelete(DeleteBehavior.Cascade);
+                entity.HasIndex(payment => new { payment.TenantId, payment.SaleInstallmentId });
             });
 
             modelBuilder.Entity<TenantSubscriptionPeriod>(entity =>
