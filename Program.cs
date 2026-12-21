@@ -1,4 +1,5 @@
-﻿using System.Text;
+﻿using System.Security.Claims;
+using System.Text;
 using Application.Services;
 using Core.Interfaces;
 using Core.Models;
@@ -6,6 +7,7 @@ using Data;
 using Infrastructure;
 using Infrastructure.Services;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
@@ -119,17 +121,75 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
         {
             ValidateIssuer = true,
             ValidateAudience = true,
+            ValidateLifetime = true,
+            ClockSkew = TimeSpan.Zero,
             ValidIssuer = jwtSettings?.Issuer,
             ValidAudience = jwtSettings?.Audience,
             IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtSettings.SecretKey))
         };
     });
 
+builder.Services.AddAuthorization(options =>
+{
+    options.FallbackPolicy = new AuthorizationPolicyBuilder()
+        .RequireAuthenticatedUser()
+        .Build();
+});
+
 var app = builder.Build();
 app.UseCors("AllowAngularApp");
 app.UseRouting();
 app.UseRateLimiter();
 app.UseAuthentication();
+app.Use(async (context, next) =>
+{
+    var endpoint = context.GetEndpoint();
+    if (endpoint?.Metadata.GetMetadata<IAllowAnonymous>() is not null)
+    {
+        await next();
+        return;
+    }
+
+    var principal = context.User;
+    if (principal.Identity?.IsAuthenticated == true)
+    {
+        var isPlatformCreatorEndpoint = endpoint?.Metadata.GetOrderedMetadata<IAuthorizeData>()
+            .Any(data => data.Roles?.Split(',').Any(role =>
+                string.Equals(role.Trim(), "platform_creator", StringComparison.OrdinalIgnoreCase)) == true) == true;
+
+        if (!isPlatformCreatorEndpoint)
+        {
+            var userIdClaim = principal.FindFirst("userId")?.Value;
+            var homeTenantClaim = principal.FindFirst("homeTenantId")?.Value
+                ?? principal.FindFirst("tenantId")?.Value;
+            var activeTenantClaim = principal.FindFirst("tenantId")?.Value;
+            if (!int.TryParse(userIdClaim, out var userId)
+                || !int.TryParse(homeTenantClaim, out var homeTenantId)
+                || !int.TryParse(activeTenantClaim, out var activeTenantId))
+            {
+                context.Response.StatusCode = StatusCodes.Status401Unauthorized;
+                return;
+            }
+
+            var dbContext = context.RequestServices.GetRequiredService<AppDbContext>();
+            var now = DateTime.UtcNow;
+            var activeSession = await dbContext.UserRefreshTokens
+                .Where(token => token.UserId == userId
+                    && token.TenantId == homeTenantId
+                    && token.ActiveTenantId == activeTenantId
+                    && token.ExpiryDate > now)
+                .ExecuteUpdateAsync(update => update
+                    .SetProperty(token => token.ExpiryDate, now.AddMinutes(10)));
+            if (activeSession == 0)
+            {
+                context.Response.StatusCode = StatusCodes.Status401Unauthorized;
+                return;
+            }
+        }
+    }
+
+    await next();
+});
 
 // Configure the HTTP request pipeline.
 //if (app.Environment.IsDevelopment())

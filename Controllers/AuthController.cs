@@ -20,6 +20,7 @@ namespace BackendApp.Controllers
             _logger = logger;
         }
 
+        [AllowAnonymous]
         [HttpPost("login")]
         public async Task<IActionResult> Login([FromBody] Core.Models.LoginRequest request)
         {
@@ -27,6 +28,7 @@ namespace BackendApp.Controllers
             return ToActionResult(result, includeLowercaseTokenNames: false);
         }
 
+        [AllowAnonymous]
         [HttpPost("logout")]
         public async Task<IActionResult> Logout([FromBody] RefreshRequest request)
         {
@@ -34,6 +36,7 @@ namespace BackendApp.Controllers
             return ToActionResult(result, includeLowercaseTokenNames: false);
         }
 
+        [AllowAnonymous]
         [HttpPost("refresh")]
         public async Task<IActionResult> RefreshToken([FromBody] RefreshRequest request)
         {
@@ -59,6 +62,14 @@ namespace BackendApp.Controllers
             return ToActionResult(result, includeLowercaseTokenNames: false);
         }
 
+        [Authorize]
+        [HttpPost("keepalive")]
+        public IActionResult KeepAlive()
+        {
+            return NoContent();
+        }
+
+        [AllowAnonymous]
         [HttpPost("password-reset/request")]
         public async Task<IActionResult> RequestPasswordReset([FromBody] PasswordResetRequest request)
         {
@@ -80,6 +91,7 @@ namespace BackendApp.Controllers
             }
         }
 
+        [AllowAnonymous]
         [HttpPost("password-reset/confirm")]
         public async Task<IActionResult> ConfirmPasswordReset([FromBody] ConfirmPasswordResetRequest request)
         {

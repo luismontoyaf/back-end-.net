@@ -72,6 +72,7 @@ namespace BackendApp.Controllers
         }
 
         [HttpGet("validate/{tenantId}")]
+        [AllowAnonymous]
         public IActionResult ValidateTenant(string tenantId)
         {
             var exists = _infoService.ValidateTenant(tenantId);
