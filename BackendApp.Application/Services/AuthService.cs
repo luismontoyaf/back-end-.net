@@ -154,7 +154,7 @@ namespace Application.Services
                 user.TenantId,
                 tenant.Id,
                 refreshToken,
-                DateTime.UtcNow.AddDays(7));
+                DateTime.UtcNow.AddMinutes(10));
 
             return AuthResult.Success(GenerateJwtToken(user, tenant.Id), refreshToken);
         }
@@ -224,7 +224,7 @@ namespace Application.Services
                 user.TenantId,
                 activeTenant.Id,
                 newRefreshToken,
-                DateTime.UtcNow.AddDays(1));
+                DateTime.UtcNow.AddMinutes(10));
 
             return AuthResult.Success(GenerateJwtToken(userDto, activeTenant.Id), newRefreshToken);
         }
@@ -251,7 +251,7 @@ namespace Application.Services
                 user.TenantId,
                 branch.Id,
                 refreshToken,
-                DateTime.UtcNow.AddDays(7));
+                DateTime.UtcNow.AddMinutes(10));
 
             var userDto = new EmployeDto
             {
@@ -286,7 +286,7 @@ namespace Application.Services
                 issuer: _jwtSettings.Issuer,
                 audience: _jwtSettings.Audience,
                 claims: claims,
-                expires: DateTime.UtcNow.AddMinutes(29),
+                expires: DateTime.UtcNow.AddMinutes(10),
                 signingCredentials: credentials);
 
             return new JwtSecurityTokenHandler().WriteToken(token);
