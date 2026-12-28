@@ -95,6 +95,11 @@ namespace Application.Services
             _userRepository.Update(user);
             await _unitOfWork.SaveChangesAsync();
 
+            if (user.estado != 1)
+            {
+                await _userRepository.DeleteRefreshTokenByUserAsync(user.Id, tenantId);
+            }
+
             return (user);
         }
 

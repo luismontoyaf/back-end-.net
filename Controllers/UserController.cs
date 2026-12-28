@@ -4,6 +4,7 @@ using Core.Models;
 using Data;
 using Infrastructure.Services;
 using Microsoft.AspNetCore.JsonPatch;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Configuration;
 
@@ -54,6 +55,7 @@ namespace BackendApp.Controllers
             return BadRequest(new { Message = "No se pudo registrar el usuario" });
         }
 
+        [Authorize(Roles = "1,Administrador")]
         [HttpPost("registerEmploye")]
         public IActionResult RegisterEmploye([FromBody] EmployeDto employe)
         {
@@ -80,6 +82,7 @@ namespace BackendApp.Controllers
             return Ok(result);
         }
 
+        [Authorize(Roles = "1,Administrador")]
         [HttpPut("updateUser")]
         public async Task<IActionResult> UpdateUser([FromBody] UpdateUserRequest request)
         {
@@ -112,6 +115,7 @@ namespace BackendApp.Controllers
             return Ok(new { message = "Usuario actualizado correctamente" });
         }
 
+        [Authorize(Roles = "1,Administrador")]
         [HttpPut("changeStatusUser")]
         public async Task<IActionResult> ChangeStatusUser([FromBody] ChangeStatusRequest request)
         {

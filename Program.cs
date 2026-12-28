@@ -173,6 +173,16 @@ app.Use(async (context, next) =>
 
             var dbContext = context.RequestServices.GetRequiredService<AppDbContext>();
             var now = DateTime.UtcNow;
+            var activeUser = await dbContext.Usuarios
+                .AnyAsync(user => user.Id == userId
+                    && user.TenantId == homeTenantId
+                    && user.estado == 1);
+            if (!activeUser)
+            {
+                context.Response.StatusCode = StatusCodes.Status401Unauthorized;
+                return;
+            }
+
             var activeSession = await dbContext.UserRefreshTokens
                 .Where(token => token.UserId == userId
                     && token.TenantId == homeTenantId

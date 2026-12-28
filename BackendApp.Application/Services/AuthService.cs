@@ -191,6 +191,9 @@ namespace Application.Services
             if (user is null)
                 return AuthResult.Failure("Usuario no encontrado", unauthorized: true);
 
+            if (user.estado != 1)
+                return AuthResult.Failure("Usuario inactivo", unauthorized: true);
+
             if (storedToken.TenantId != user.TenantId)
                 return AuthResult.Failure("Token inválido para este tenant", unauthorized: true);
 
@@ -234,7 +237,7 @@ namespace Application.Services
             var user = await _userRepository.GetUserByIdAsync(userId, homeTenantId);
             var homeTenant = _tenantService.GetById(homeTenantId);
             var branch = _tenantService.GetById(branchId);
-            if (user is null || user.rol != 1 || homeTenant is null || branch is null
+            if (user is null || user.estado != 1 || user.rol != 1 || homeTenant is null || branch is null
                 || homeTenant.CompanyId != branch.CompanyId
                 || !string.Equals(homeTenant.Company?.SubscriptionPlan, CompanyPlan.Plus, StringComparison.OrdinalIgnoreCase))
             {
